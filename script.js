@@ -55,6 +55,29 @@ function showScreen(screen) {
     screen.classList.add('active');
 }
 
+// ===== Отбор вопросов =====
+// Сначала берём вопросы, которые давно не показывались (или ни разу)
+const HISTORY_KEY = 'quiz-history';
+function pickQuestions() {
+    let history = []; // номера вопросов: от давних к недавним
+    try {
+        const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
+        if (Array.isArray(saved)) history = saved;
+    } catch (e) {}
+
+    const age = new Map(history.map((n, i) => [n, i + 1])); // 0 — не показывался
+    const picked = shuffle(ALL_QUESTIONS)
+        .sort((a, b) => (age.get(a.n) || 0) - (age.get(b.n) || 0))
+        .slice(0, QUESTIONS_PER_TEST);
+
+    const nums = new Set(picked.map(q => q.n));
+    try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify([...history.filter(n => !nums.has(n)), ...nums]));
+    } catch (e) {}
+
+    return shuffle(picked);
+}
+
 // ===== Логика =====
 function startQuiz() {
     const total = ALL_QUESTIONS.length;              // 500
@@ -62,9 +85,7 @@ function startQuiz() {
         alert('Недостаточно вопросов в базе!');
         return;
     }
-    // Выбор без возврата → без повторов
-    const shuffled = shuffle(ALL_QUESTIONS);
-    currentQuestions = shuffled.slice(0, QUESTIONS_PER_TEST).map(prepareQuestion);
+    currentQuestions = pickQuestions().map(prepareQuestion);
 
     currentIndex = 0;
     correctCount = 0;
